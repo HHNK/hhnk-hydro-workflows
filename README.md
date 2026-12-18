@@ -188,7 +188,7 @@ In place of the `Yelp/detect-secrets` repo in .pre-commit-config.yaml:
 ```
 
 ## Tests
-`tests/` holds the hooks' tests: `python -m pytest tests`, with pytest installed.
+`tests/` holds the hooks' tests: `python -m pytest tests` from the repo root, in an environment with pytest (the package declares none).
 
 ## Hook development
 To develop hooks locally, update the consuming repository (for example hhnk-hydro-core) to reference your local clone of hhnk-hydro-workflows instead of the GitHub repository.

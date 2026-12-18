@@ -47,3 +47,9 @@ def test_the_baseline_argument_is_read_in_both_forms() -> None:
     assert baseline_argument(["--baseline", "security/.secrets.baseline", "a.py"]) == Path("security/.secrets.baseline")
     assert baseline_argument(["--baseline=b.json", "a.py"]) == Path("b.json")
     assert baseline_argument(["a.py"]) is None
+
+
+def test_the_baseline_argument_is_read_as_argparse_reads_it() -> None:
+    """The last of a repeated flag counts, and an abbreviation names it too."""
+    assert baseline_argument(["--baseline", "a.json", "--baseline", "b.json"]) == Path("b.json")
+    assert baseline_argument(["--baselin", "c.json"]) == Path("c.json")

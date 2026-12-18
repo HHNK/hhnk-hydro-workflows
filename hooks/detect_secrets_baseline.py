@@ -6,19 +6,22 @@ differs from the baseline a Linux commit writes. This runs its hook, then writes
 run would: ``/`` paths, sorted by them, LF endings.
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
 
 
+# detect-secrets' hook returns this when it wrote the baseline, and only then
+BASELINE_UPDATED = 3
+
+
 def baseline_argument(argv: list[str]) -> Path | None:
-    """Return the path ``--baseline`` names in the hook's arguments, or None without one."""
-    for index, arg in enumerate(argv):
-        if arg == "--baseline" and index + 1 < len(argv):
-            return Path(argv[index + 1])
-        if arg.startswith("--baseline="):
-            return Path(arg.partition("=")[2])
-    return None
+    """Return the path ``--baseline`` names in the hook's arguments, read as detect-secrets' argparse reads it."""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--baseline")
+    baseline = parser.parse_known_args(argv)[0].baseline
+    return None if baseline is None else Path(baseline)
 
 
 def write_baseline_as_on_linux(path: Path) -> None:
@@ -42,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
 
     status = detect_secrets_hook(argv)
     baseline = baseline_argument(argv)
-    if status and baseline is not None and baseline.exists():
+    if status == BASELINE_UPDATED and baseline is not None:
         write_baseline_as_on_linux(baseline)
     return status
 
