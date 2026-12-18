@@ -6,4 +6,9 @@
   stages: [pre-commit, manual]
   files: ^pixi\.lock$
   args: ["--platform", "linux-64"]
-  
+
+- id: detect-secrets-baseline
+  name: Detect secrets
+  description: detect-secrets' hook, whose baseline keeps / paths and LF endings when Windows updates it.
+  entry: detect-secrets-baseline
+  language: python

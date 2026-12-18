@@ -172,6 +172,24 @@ Optionally, add a Pixi task:
 export-pixi-requirements = "pre-commit run export-pixi-requirements --all-files"
 ```
 
+## Hook: detect-secrets-baseline
+detect-secrets' own hook (`detect-secrets==1.5.0`), with one change: when it updates the baseline, the baseline is written back as on Linux, with `/` paths sorted by them and LF endings. detect-secrets writes each path with the OS's separator and the file with the OS's line endings, so a Windows commit otherwise changes every key of the baseline, and a Linux commit changes them back. It takes detect-secrets' own arguments.
+
+### Installation
+In place of the `Yelp/detect-secrets` repo in .pre-commit-config.yaml:
+```yaml
+  - repo: https://github.com/HHNK/hhnk-hydro-workflows
+    rev: v0.2.4
+    hooks:
+     - id: detect-secrets-baseline
+       stages: [pre-commit, pre-push]
+       args: ['--baseline', 'security/.secrets.baseline']
+       exclude: ^security/\.secrets\.baseline$
+```
+
+## Tests
+`tests/` holds the hooks' tests: `python -m pytest tests`, with pytest installed.
+
 ## Hook development
 To develop hooks locally, update the consuming repository (for example hhnk-hydro-core) to reference your local clone of hhnk-hydro-workflows instead of the GitHub repository.
 
