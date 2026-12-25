@@ -16,6 +16,7 @@ a version outside PEP 440 such as `tzdata==2026e`.
 import argparse
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
@@ -42,9 +43,12 @@ def get_environments() -> list[str]:
 
 def get_packages_for_environment(env: str, platform: str) -> list[dict]:
     """Get the package list for a specific pixi environment."""
-    result = subprocess.run(
-        ["pixi", "list", "--platform", platform, "--json", "-e", env], capture_output=True, text=True, check=True
-    )
+    command = ["pixi", "list", "--manifest-path", str(Path.cwd()), "--platform", platform, "--json", "-e", env]
+    # `pixi list` adds up the size of every file in the folder of each path dependency, `.pixi` and `.worktrees`
+    # included, which takes minutes. It looks for the lock's relative paths from the folder it is started in, so
+    # from an empty one it finds nothing to measure.
+    with tempfile.TemporaryDirectory() as empty_folder:
+        result = subprocess.run(command, cwd=empty_folder, capture_output=True, text=True, check=True)
     return json.loads(result.stdout)
 
 
