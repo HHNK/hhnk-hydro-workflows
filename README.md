@@ -116,6 +116,20 @@ jobs:
 - For publish workflow with PyPI, configure `PYPI_API_TOKEN` secret in repository settings
 - The workflows repository must be **public** for cross-repo usage
 
+## What CI installs
+
+CI installs what the caller's `pixi.lock` holds and never solves it anew (`PIXI_FROZEN`), so a lock that is behind raises no error by itself. A sibling repo that gained a dependency the caller's lock lacks gives a test run without that package: a test that imports it fails with `ModuleNotFoundError`. Update the caller's lock then (`pixi lock`, beside the same sibling branch).
+
+### Raising pixi, pre-commit and twine
+
+Each has a fixed version, raised by hand to a release that is at least 7 days old, so that a hijacked release is mostly found before CI runs it:
+
+- pixi: `pixi-version` in `reusable-test.yml` and `reusable-publish.yml`, and the default of that input in `reusable-style.yml`: the same version in all three ([releases](https://github.com/prefix-dev/pixi/releases)). It must read the lock format of every caller: raise it when a caller's lock is written by a pixi with a newer format.
+- pre-commit: the `pip install` in `reusable-test.yml` ([releases](https://pypi.org/project/pre-commit/#history)).
+- twine: the `pip install` in `reusable-publish.yml` ([releases](https://pypi.org/project/twine/#history)).
+
+Push the change on a branch and see the tests of a caller pass with `reusable-test.yml@<branch>` before it merges: every caller uses `@main`.
+
 ## Packages Using These Workflows
 
 - `hhnk-hydro-core`

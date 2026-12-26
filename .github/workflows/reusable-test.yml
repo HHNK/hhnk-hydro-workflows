@@ -53,8 +53,14 @@ on:
         description: 'GitHub PAT for private repo access (HTTPS)'
         required: false
 
+env:
+  # Every pixi command installs what pixi.lock holds: none solves it anew, also when the lock is behind
+  PIXI_FROZEN: 'true'
+
 jobs:
   test:
+    permissions:
+      contents: read
     strategy:
       matrix:
         os: ${{ fromJson(inputs.os) }}
@@ -65,6 +71,15 @@ jobs:
       - name: Checkout repo
         if: inputs.sibling-repos == '[]'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      # --- Git auth for the sibling checkouts and pixi (HTTPS PAT) ---
+      # In a file of its own, which only the steps that name it read and which is removed after the install
+      - name: Configure git credentials for private repos
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        if: env.GH_PAT != ''
+        shell: bash
+        run: git config --file "$RUNNER_TEMP/gh-pat.gitconfig" url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
 
       # --- Checkout: with siblings ---
       - name: Checkout repo (into subdirectory)
@@ -77,7 +92,7 @@ jobs:
         if: inputs.sibling-repos != '[]'
         shell: bash
         env:
-          GH_PAT: ${{ secrets.GH_PAT }}
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/gh-pat.gitconfig
           SIBLING_REPOS: ${{ inputs.sibling-repos }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
@@ -85,36 +100,35 @@ jobs:
             echo "::group::Checkout $repo"
             echo "Trying branch: $BRANCH"
             if git clone --branch "$BRANCH" --single-branch --depth 1 \
-                "https://x-access-token:${GH_PAT}@github.com/HHNK/${repo}.git" \
+                "https://github.com/HHNK/${repo}.git" \
                 "$repo" 2>/dev/null; then
               echo "Checked out branch: $BRANCH"
             else
               echo "Branch $BRANCH not found, falling back to main"
               git clone --branch main --single-branch --depth 1 \
-                "https://x-access-token:${GH_PAT}@github.com/HHNK/${repo}.git" \
+                "https://github.com/HHNK/${repo}.git" \
                 "$repo"
             fi
             echo "::endgroup::"
           done
 
-      # --- Git auth for pixi (HTTPS PAT) ---
-      - name: Configure git credentials for private repos
-        env:
-          GH_PAT: ${{ secrets.GH_PAT }}
-        if: env.GH_PAT != ''
-        shell: bash
-        run: git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
-
       # --- Pixi setup ---
       - name: Setup pixi
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        env:
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/gh-pat.gitconfig
         with:
-          pixi-version: "latest"
+          pixi-version: v0.87.0
           cache: true
           cache-write: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
-          locked: false
+          frozen: true
           manifest-path: ${{ inputs.sibling-repos != '[]' && format('{0}/pixi.toml', github.event.repository.name) || 'pixi.toml' }}
           environments: ${{ inputs.pixi-environment }}
+
+      - name: Remove git credentials
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/gh-pat.gitconfig"
 
       # --- Pre-commit ---
       - name: Run pre-commit hooks
@@ -125,7 +139,7 @@ jobs:
           # main is checked out, and this job runs on main after every merge
           SKIP: no-commit-to-branch
         run: |
-          pip install pre-commit
+          pip install pre-commit==4.7.0
           pre-commit run --show-diff-on-failure --color=always --all-files
 
       # --- Style check fallback ---
