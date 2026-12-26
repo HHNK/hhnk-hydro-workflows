@@ -46,7 +46,10 @@ jobs:
       contents: write
 
     steps:
+      # Else the token that may write to the repo stays in git's config, where the tests and the build can read it
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       # In a file of its own, which only the install reads and which is removed after it
       - name: Configure git credentials for private repos
