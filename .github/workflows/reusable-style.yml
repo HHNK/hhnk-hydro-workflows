@@ -12,29 +12,36 @@ on:
         description: 'Pixi version to use'
         required: false
         type: string
-        default: 'latest'
+        default: 'v0.87.0'
       style-command:
         description: 'Style check command to run'
         required: false
         type: string
         default: 'pixi run style-check'
 
+env:
+  # Every pixi command installs what pixi.lock holds: none solves it anew, also when the lock is behind
+  PIXI_FROZEN: 'true'
+
 jobs:
   style:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ inputs.python-version }}
 
       - name: Install pixi
-        uses: prefix-dev/setup-pixi@v0.11.3
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: ${{ inputs.pixi-version }}
+          frozen: true
 
       - name: Run style checks
         run: ${{ inputs.style-command }}

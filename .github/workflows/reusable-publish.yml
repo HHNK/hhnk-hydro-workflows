@@ -35,6 +35,10 @@ on:
         description: 'GitHub PAT for private repo access (HTTPS)'
         required: false
 
+env:
+  # Every pixi command installs what pixi.lock holds: none solves it anew, also when the lock is behind
+  PIXI_FROZEN: 'true'
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -42,20 +46,30 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v6
+      # Else the token that may write to the repo stays in git's config, where the tests and the build can read it
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
+      # In a file of its own, which only the install reads and which is removed after it
       - name: Configure git credentials for private repos
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
         if: env.GH_PAT != ''
-        run: git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
+        run: git config --file "$RUNNER_TEMP/gh-pat.gitconfig" url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
 
       - name: Setup pixi
-        uses: prefix-dev/setup-pixi@v0.11.3
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        env:
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/gh-pat.gitconfig
         with:
-          pixi-version: "latest"
+          pixi-version: v0.87.0
           cache: true
-          locked: false
+          frozen: true
+
+      - name: Remove git credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/gh-pat.gitconfig"
 
       - name: Run tests
         if: inputs.run-tests
@@ -66,7 +80,7 @@ jobs:
 
       - name: Upload to GitHub Releases
         if: inputs.upload-to-github
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: dist/*
           token: ${{ github.token }}
@@ -77,5 +91,5 @@ jobs:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
         run: |
-          pip install twine
+          pip install twine==7.0.0
           twine upload dist/*
